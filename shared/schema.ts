@@ -4,6 +4,29 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // User Schema (for potential future auth features)
+// Multi-User & Room Types
+export const peerSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  joinedAt: z.number(),
+});
+export type Peer = z.infer<typeof peerSchema>;
+
+export const roomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  peers: z.array(peerSchema),
+  chaos: z.object({
+    udpPacketLoss: z.number().min(0).max(0.5).default(0), // 0-0.5 (0-50%)
+  }),
+});
+export type Room = z.infer<typeof roomSchema>;
+
+export const roomJoinSchema = z.object({
+  username: z.string(),
+  roomId: z.string(),
+});
+export type RoomJoin = z.infer<typeof roomJoinSchema>;
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
@@ -40,6 +63,7 @@ export const fileTransferSchema = z.object({
   status: z.enum(["pending", "transferring", "completed", "error"]),
   throughputMbps: z.number(),
   encrypted: z.boolean(),
+  downloadUrl: z.string().optional(),
   chunks: z.array(z.object({
     index: z.number(),
     size: z.number(),
@@ -61,16 +85,24 @@ export type MetricsDataPoint = z.infer<typeof metricsDataPointSchema>;
 
 // Socket Event Types
 export interface ServerToClientEvents {
+  "room:joined": (data: { room: Room; self: Peer }) => void;
+  "room:peers": (peers: Peer[]) => void;
+  "room:left": (peerId: string) => void;
   "udp:message": (message: ChatMessage) => void;
   "udp:latency": (data: { messageId: string; latencyMs: number }) => void;
   "tcp:progress": (transfer: FileTransfer) => void;
   "tcp:complete": (transfer: FileTransfer) => void;
   "metrics:update": (metrics: MetricsDataPoint) => void;
   "encryption:status": (data: { active: boolean }) => void;
+  "chaos:update": (chaos: { udpPacketLoss: number }) => void;
 }
 
 export interface ClientToServerEvents {
+  "room:join": (data: RoomJoin) => void;
+  "room:leave": () => void;
   "udp:send": (data: { content: string }) => void;
-  "tcp:start": (data: { filename: string; size: number }) => void;
+  "tcp:start": (data: { filename: string; size: number; fileId: string }) => void;
+  "tcp:chunk": (data: { fileId: string; chunkIndex: number; chunkData: string; isLast: boolean }) => void;
   "tcp:cancel": (data: { transferId: string }) => void;
+  "chaos:set": (chaos: { udpPacketLoss: number }) => void;
 }

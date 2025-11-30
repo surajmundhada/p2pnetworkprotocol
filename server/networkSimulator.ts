@@ -8,10 +8,21 @@ import { randomUUID } from "crypto";
 const UDP_PORT = 41234;
 const TCP_PORT = 41235;
 
+interface TransferSession {
+  id: string;
+  filename: string;
+  totalSize: number;
+  chunks: Map<number, string>;
+  startTime: number;
+  expectedChunks: number;
+}
+
 export class NetworkSimulator extends EventEmitter {
   private udpServer: dgram.Socket | null = null;
   private tcpServer: net.Server | null = null;
   private isRunning = false;
+  private transferSessions = new Map<string, TransferSession>();
+  private receivedFiles = new Map<string, Buffer>();
 
   // Metrics tracking
   private latestLatency: number | null = null;
@@ -64,7 +75,7 @@ export class NetworkSimulator extends EventEmitter {
         const packet = msg.toString();
         const decrypted = decryptPacket(packet);
         const parsed = JSON.parse(decrypted);
-        
+
         // Calculate latency (time since message was sent)
         const latency = receiveTime - parsed.timestamp;
         this.latestLatency = latency;
@@ -142,10 +153,10 @@ export class NetworkSimulator extends EventEmitter {
 
     // Encrypt and send via UDP
     const packet = encryptPacket(JSON.stringify({ ...message }));
-    
+
     return new Promise((resolve, reject) => {
       const client = dgram.createSocket("udp4");
-      
+
       client.send(packet, UDP_PORT, "127.0.0.1", (err) => {
         client.close();
         if (err) {
@@ -153,19 +164,19 @@ export class NetworkSimulator extends EventEmitter {
         } else {
           // Emit the message immediately for display
           this.emit("udp:message", message);
-          
+
           // Simulate the round-trip by receiving our own message
           setTimeout(() => {
             // Simulate variable network latency (5-50ms)
             const simulatedLatency = 5 + Math.random() * 45;
             this.latestLatency = simulatedLatency;
-            
-            this.emit("udp:latency", { 
-              messageId: message.id, 
-              latencyMs: simulatedLatency 
+
+            this.emit("udp:latency", {
+              messageId: message.id,
+              latencyMs: simulatedLatency
             });
           }, 50);
-          
+
           resolve(message);
         }
       });
@@ -176,7 +187,7 @@ export class NetworkSimulator extends EventEmitter {
   async simulateFileTransfer(filename: string, totalSize: number): Promise<void> {
     const CHUNK_SIZE = 64 * 1024; // 64KB chunks
     const numChunks = Math.ceil(totalSize / CHUNK_SIZE);
-    
+
     const transfer: FileTransfer = {
       id: randomUUID(),
       filename,
@@ -187,8 +198,8 @@ export class NetworkSimulator extends EventEmitter {
       encrypted: true,
       chunks: Array.from({ length: numChunks }, (_, i) => ({
         index: i,
-        size: i === numChunks - 1 
-          ? totalSize - (numChunks - 1) * CHUNK_SIZE 
+        size: i === numChunks - 1
+          ? totalSize - (numChunks - 1) * CHUNK_SIZE
           : CHUNK_SIZE,
         encrypted: true,
         transferred: false,
@@ -227,11 +238,125 @@ export class NetworkSimulator extends EventEmitter {
     // Complete transfer
     transfer.status = "completed";
     this.emit("tcp:complete", transfer);
-    
+
     console.log(`[TCP] Transfer complete: ${filename}, throughput: ${transfer.throughputMbps.toFixed(2)} Mbps`);
   }
 
-  private delay(ms: number): Promise<void> {
+  // Handle file transfer initialization
+  startFileTransfer(fileId: string, filename: string, totalSize: number): void {
+    const numChunks = Math.ceil(totalSize / (64 * 1024)); // 64KB chunks
+    const session: TransferSession = {
+      id: fileId,
+      filename,
+      totalSize,
+      chunks: new Map(),
+      startTime: Date.now(),
+      expectedChunks: numChunks,
+    };
+    this.transferSessions.set(fileId, session);
+
+    const transfer: FileTransfer = {
+      id: fileId,
+      filename,
+      totalSize,
+      transferredBytes: 0,
+      status: "transferring",
+      throughputMbps: 0,
+      encrypted: true,
+      chunks: Array.from({ length: numChunks }, (_, i) => ({
+        index: i,
+        size: i === numChunks - 1
+          ? totalSize - (numChunks - 1) * (64 * 1024)
+          : 64 * 1024,
+        encrypted: true,
+        transferred: false,
+      })),
+    };
+
+    this.emit("tcp:progress", transfer);
+    console.log(`[TCP] Transfer started: ${filename} (${totalSize} bytes)`);
+  }
+
+  // Handle incoming file chunks
+  handleFileChunk(fileId: string, chunkIndex: number, chunkData: string, isLast: boolean): void {
+    const session = this.transferSessions.get(fileId);
+    if (!session) {
+      console.error(`[TCP] Unknown transfer session: ${fileId}`);
+      return;
+    }
+
+    session.chunks.set(chunkIndex, chunkData);
+
+    // Calculate progress
+    const transferred = Array.from(session.chunks.keys()).length;
+    const totalTransferred = Array.from(session.chunks.values()).reduce((sum, chunk) => sum + chunk.length, 0);
+    const elapsedSeconds = (Date.now() - session.startTime) / 1000;
+    const throughputMbps = (totalTransferred * 8) / (elapsedSeconds * 1000000);
+
+    this.latestThroughput = throughputMbps;
+
+    const transfer: FileTransfer = {
+      id: fileId,
+      filename: session.filename,
+      totalSize: session.totalSize,
+      transferredBytes: totalTransferred,
+      status: "transferring",
+      throughputMbps,
+      encrypted: true,
+      chunks: Array.from({ length: session.expectedChunks }, (_, i) => ({
+        index: i,
+        size: session.chunks.get(i)?.length || 0,
+        encrypted: true,
+        transferred: session.chunks.has(i),
+      })),
+    };
+
+    this.emit("tcp:progress", transfer);
+
+    // If this was the last chunk, complete the transfer
+    if (isLast && transferred === session.expectedChunks) {
+      // Reconstruct file from chunks
+      const fileBuffer = Buffer.alloc(session.totalSize);
+      let offset = 0;
+      for (let i = 0; i < session.expectedChunks; i++) {
+        const chunk = session.chunks.get(i);
+        if (chunk) {
+          const chunkBuffer = Buffer.from(chunk, 'binary');
+          chunkBuffer.copy(fileBuffer, offset);
+          offset += chunkBuffer.length;
+        }
+      }
+
+      // Store the file
+      const fileId_clean = fileId.replace(/[^a-zA-Z0-9-]/g, '');
+      const fileKey = `${fileId_clean}_${session.filename}`;
+      this.receivedFiles.set(fileKey, fileBuffer);
+
+      // Mark transfer as complete
+      transfer.status = "completed";
+      transfer.downloadUrl = `/api/download/${fileKey}`;
+      this.emit("tcp:complete", transfer);
+
+      // Clean up session
+      this.transferSessions.delete(fileId);
+
+      console.log(`[TCP] File transfer complete: ${session.filename}, saved as ${fileKey}`);
+    }
+  }
+
+  // Get received file
+  getReceivedFile(fileKey: string): Buffer | undefined {
+    return this.receivedFiles.get(fileKey);
+  }
+
+  // Get all received files
+  getReceivedFiles(): Array<{ key: string; filename: string; size: number }> {
+    return Array.from(this.receivedFiles.entries()).map(([key, buffer]) => ({
+      key,
+      filename: key.split('_').slice(1).join('_'),
+      size: buffer.length,
+    }));
+  } private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }

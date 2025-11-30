@@ -15,12 +15,22 @@ function Router() {
   );
 }
 
+
+import { useState } from "react";
+import Login from "@/pages/Login";
+
 function App() {
+  const [user, setUser] = useState<{ username: string; roomId: string } | null>(null);
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        {!user ? (
+          <Login onLogin={(username, roomId) => setUser({ username, roomId })} />
+        ) : (
+          <Dashboard user={user} />
+        )}
       </TooltipProvider>
     </QueryClientProvider>
   );

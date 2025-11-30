@@ -3,9 +3,10 @@ import { FileTransfer } from "@/components/FileTransfer";
 import { MetricsChart } from "@/components/MetricsChart";
 import { StatusBar } from "@/components/StatusBar";
 import { useSocket } from "@/hooks/useSocket";
-import { Network, Shield } from "lucide-react";
+import { Network, Shield, Users, Download, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
 
-export default function Dashboard() {
+export default function Dashboard({ user }: { user: { username: string; roomId: string } }) {
   const {
     isConnected,
     messages,
@@ -14,10 +15,34 @@ export default function Dashboard() {
     encryptionActive,
     completedTransfers,
     sendMessage,
-    startTransfer,
+    startFileTransfer,
     cancelTransfer,
     clearMessages,
-  } = useSocket();
+    peers,
+    chaos,
+    setChaos,
+  } = useSocket(user);
+
+  // Download handler for completed file transfer
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (
+      currentTransfer &&
+      currentTransfer.status === "completed" &&
+      currentTransfer.chunks &&
+      currentTransfer.chunks.length > 0
+    ) {
+      // Reconstruct file from chunks (simulate binary data)
+      // In real app, you'd use ArrayBuffer or Uint8Array
+      const binaryString = currentTransfer.chunks
+        .map(chunk => chunk.transferred ? String.fromCharCode(chunk.index) : "")
+        .join("");
+      const blob = new Blob([binaryString], { type: "application/octet-stream" });
+      setDownloadUrl(URL.createObjectURL(blob));
+    } else {
+      setDownloadUrl(null);
+    }
+  }, [currentTransfer]);
 
   return (
     <div className="min-h-screen bg-background p-4 lg:p-6">
@@ -53,12 +78,43 @@ export default function Dashboard() {
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Sidebar - Peers & Chaos */}
+          <aside className="lg:col-span-2 bg-white rounded-lg shadow p-4 flex flex-col gap-6">
+            <div>
+              <div className="flex items-center gap-2 mb-2 text-gray-700 font-semibold">
+                <Users className="w-5 h-5" />
+                Peers
+              </div>
+              <ul className="space-y-1">
+                {peers && peers.length > 0 ? peers.map(peer => (
+                  <li key={peer.id} className="text-sm text-gray-600 truncate">{peer.username}</li>
+                )) : <li className="text-xs text-gray-400">No peers</li>}
+              </ul>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-2 text-gray-700 font-semibold">
+                <Zap className="w-5 h-5 text-yellow-500" />
+                Network Chaos
+              </div>
+              <label className="block text-xs text-gray-500 mb-1">UDP Packet Loss: {chaos.udpPacketLoss}%</label>
+              <input
+                type="range"
+                min={0}
+                max={50}
+                value={chaos.udpPacketLoss}
+                onChange={e => setChaos(Number(e.target.value))}
+                className="w-full accent-yellow-500"
+              />
+            </div>
+          </aside>
+
           {/* Left Column - Terminal & File Transfer */}
           <div className="lg:col-span-5 space-y-6">
             {/* UDP Terminal Chat */}
             <TerminalChat
               messages={messages}
               onSendMessage={sendMessage}
+              onStartFileTransfer={startFileTransfer}
               onClear={clearMessages}
               isConnected={isConnected}
             />
@@ -66,14 +122,23 @@ export default function Dashboard() {
             {/* TCP File Transfer */}
             <FileTransfer
               transfer={currentTransfer}
-              onStartTransfer={startTransfer}
               onCancelTransfer={cancelTransfer}
               isConnected={isConnected}
             />
+            {/* Download button for completed file transfer */}
+            {downloadUrl && (
+              <a
+                href={downloadUrl}
+                download={currentTransfer?.filename || "file.bin"}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold shadow mt-2"
+              >
+                <Download className="w-4 h-4" /> Download Received File
+              </a>
+            )}
           </div>
 
           {/* Right Column - Metrics Chart */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-5 lg:col-start-8">
             <MetricsChart data={metricsData} />
           </div>
         </div>

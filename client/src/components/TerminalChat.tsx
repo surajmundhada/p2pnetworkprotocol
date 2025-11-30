@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Lock, Trash2, MessageSquare } from "lucide-react";
+import { Send, Lock, Trash2, MessageSquare, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -10,14 +10,17 @@ import { cn } from "@/lib/utils";
 interface TerminalChatProps {
   messages: ChatMessage[];
   onSendMessage: (content: string) => void;
+  onStartFileTransfer: (file: File) => void;
   onClear: () => void;
   isConnected: boolean;
 }
 
-export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: TerminalChatProps) {
+export function TerminalChat({ messages, onSendMessage, onStartFileTransfer, onClear, isConnected }: TerminalChatProps) {
   const [inputValue, setInputValue] = useState("");
+  const [dragActive, setDragActive] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -28,6 +31,31 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
     if (inputValue.trim()) {
       onSendMessage(inputValue.trim());
       setInputValue("");
+    }
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      onStartFileTransfer(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      onStartFileTransfer(e.target.files[0]);
     }
   };
 
@@ -46,12 +74,12 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
         <MessageSquare className="w-5 h-5 text-udp" />
         <CardTitle className="text-lg font-semibold flex-1">UDP Chat</CardTitle>
         <div className="flex items-center gap-2">
-          <Badge 
+          <Badge
             variant={isConnected ? "default" : "destructive"}
             className={cn(
               "text-xs font-medium",
-              isConnected 
-                ? "bg-status-green text-white" 
+              isConnected
+                ? "bg-status-green text-white"
                 : "bg-destructive text-white"
             )}
           >
@@ -86,24 +114,24 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
             </div>
           ) : (
             messages.map((msg) => (
-              <div 
-                key={msg.id} 
+              <div
+                key={msg.id}
                 className={cn(
                   "fade-in-up p-3 rounded-lg",
-                  msg.sender === "local" 
-                    ? "bg-primary/5 border border-primary/10 ml-4" 
+                  msg.sender === "local"
+                    ? "bg-primary/5 border border-primary/10 ml-4"
                     : "bg-muted/50 border border-muted mr-4"
-                )} 
+                )}
                 data-testid={`message-${msg.id}`}
               >
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
-                    <Badge 
-                      variant="outline" 
+                    <Badge
+                      variant="outline"
                       className={cn(
                         "text-xs px-1.5 py-0",
-                        msg.sender === "local" 
-                          ? "border-primary/30 text-primary" 
+                        msg.sender === "local"
+                          ? "border-primary/30 text-primary"
                           : "border-udp/30 text-udp"
                       )}
                     >
@@ -129,14 +157,30 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Area */}
-        <form onSubmit={handleSubmit} className="flex gap-2 p-4 border-t bg-muted/30">
+        {/* Input Area with Drag-Drop Support */}
+        <form onSubmit={handleSubmit} className="flex gap-2 p-4 border-t bg-muted/30"
+          onDragEnter={handleDrag}
+          onDragLeave={handleDrag}
+          onDragOver={handleDrag}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={handleFileChange}
+            disabled={!isConnected}
+            data-testid="input-file-unified"
+          />
           <Input
             ref={inputRef}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Type a message..."
-            className="flex-1"
+            placeholder={dragActive ? "Drop file to send via TCP..." : "Type message (UDP) or drag file (TCP)..."}
+            className={cn(
+              "flex-1 transition-colors",
+              dragActive && "bg-tcp/10 border-tcp"
+            )}
             disabled={!isConnected}
             data-testid="input-chat-message"
           />
@@ -147,6 +191,16 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
           >
             <Send className="w-4 h-4 mr-2" />
             Send
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!isConnected}
+            title="Click to select file for TCP transfer"
+          >
+            <Upload className="w-4 h-4" />
           </Button>
         </form>
       </CardContent>
