@@ -1,8 +1,8 @@
 import { useState, useRef } from "react";
-import { Upload, FileText, Lock, X, CheckCircle, AlertCircle } from "lucide-react";
+import { Upload, FileText, Lock, X, CheckCircle, AlertCircle, HardDrive } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { GlassCard, GlassCardHeader, GlassCardTitle, GlassCardContent } from "./GlassCard";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import type { FileTransfer as FileTransferType } from "@shared/schema";
 import { cn } from "@/lib/utils";
 
@@ -64,11 +64,11 @@ export function FileTransfer({ transfer, onStartTransfer, onCancelTransfer, isCo
     if (!transfer) return null;
     switch (transfer.status) {
       case "completed":
-        return <CheckCircle className="w-5 h-5 text-terminal-green" />;
+        return <CheckCircle className="w-5 h-5 text-status-green" />;
       case "error":
         return <AlertCircle className="w-5 h-5 text-destructive" />;
       case "transferring":
-        return <Lock className="w-5 h-5 text-neon-green pulse-glow" />;
+        return <Lock className="w-5 h-5 text-primary pulse-indicator" />;
       default:
         return null;
     }
@@ -88,28 +88,41 @@ export function FileTransfer({ transfer, onStartTransfer, onCancelTransfer, isCo
     }
   };
 
-  return (
-    <GlassCard className="flex flex-col">
-      <GlassCardHeader>
-        <div className="w-3 h-3 rounded-full bg-neon-red animate-pulse" />
-        <GlassCardTitle className="neon-text-red">TCP File Transfer</GlassCardTitle>
-        <div className="flex-1" />
-        {transfer?.encrypted && (
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono bg-neon-green/20 text-neon-green">
-            <Lock className="w-3 h-3" />
-            AES-256-GCM
-          </div>
-        )}
-      </GlassCardHeader>
+  const getStatusColor = () => {
+    if (!transfer) return "bg-muted";
+    switch (transfer.status) {
+      case "completed":
+        return "bg-status-green";
+      case "error":
+        return "bg-destructive";
+      case "transferring":
+        return "bg-tcp progress-stripe";
+      default:
+        return "bg-muted-foreground";
+    }
+  };
 
-      <GlassCardContent>
+  return (
+    <Card className="flex flex-col shadow-card">
+      <CardHeader className="flex flex-row items-center gap-2 pb-3 border-b">
+        <HardDrive className="w-5 h-5 text-tcp" />
+        <CardTitle className="text-lg font-semibold flex-1">TCP File Transfer</CardTitle>
+        {transfer?.encrypted && (
+          <Badge variant="outline" className="text-xs border-status-green/30 text-status-green">
+            <Lock className="w-3 h-3 mr-1" />
+            AES-256-GCM
+          </Badge>
+        )}
+      </CardHeader>
+
+      <CardContent className="pt-4 space-y-4">
         {/* Drop Zone */}
         <div
           className={cn(
-            "relative border-2 border-dashed rounded-lg p-6 transition-all duration-200 mb-4",
+            "relative border-2 border-dashed rounded-lg p-6 transition-all duration-200",
             dragActive
-              ? "border-neon-red bg-neon-red/10"
-              : "border-muted-foreground/30 hover:border-neon-red/50",
+              ? "border-tcp bg-tcp/5"
+              : "border-border hover:border-tcp/50 hover:bg-muted/30",
             (!isConnected || (transfer?.status === "transferring")) && "opacity-50 pointer-events-none"
           )}
           onDragEnter={handleDrag}
@@ -128,13 +141,13 @@ export function FileTransfer({ transfer, onStartTransfer, onCancelTransfer, isCo
           <div className="text-center">
             <Upload className={cn(
               "w-10 h-10 mx-auto mb-3 transition-colors",
-              dragActive ? "text-neon-red" : "text-muted-foreground/50"
+              dragActive ? "text-tcp" : "text-muted-foreground/50"
             )} />
-            <p className="text-sm font-mono text-muted-foreground">
+            <p className="text-sm text-foreground font-medium">
               Drop file here or{" "}
-              <span className="text-neon-red cursor-pointer">browse</span>
+              <span className="text-primary cursor-pointer">browse</span>
             </p>
-            <p className="text-xs text-muted-foreground/50 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Simulated encrypted TCP transfer
             </p>
           </div>
@@ -142,13 +155,20 @@ export function FileTransfer({ transfer, onStartTransfer, onCancelTransfer, isCo
 
         {/* Transfer Progress */}
         {transfer && (
-          <div className="space-y-3 p-4 bg-black/30 rounded-lg">
+          <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <FileText className="w-5 h-5 text-neon-red flex-shrink-0" />
-                <span className="font-mono text-sm text-foreground truncate" data-testid="text-filename">
-                  {transfer.filename}
-                </span>
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-tcp/10">
+                  <FileText className="w-5 h-5 text-tcp" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-medium text-foreground truncate block" data-testid="text-filename">
+                    {transfer.filename}
+                  </span>
+                  <span className="text-xs text-muted-foreground" data-testid="text-transfer-status">
+                    {getStatusText()}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 {getStatusIcon()}
@@ -166,66 +186,73 @@ export function FileTransfer({ transfer, onStartTransfer, onCancelTransfer, isCo
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="relative h-3 bg-black/40 rounded-full overflow-hidden">
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
                 <div
                   className={cn(
-                    "absolute inset-y-0 left-0 rounded-full transition-all duration-300 shimmer",
-                    transfer.status === "completed"
-                      ? "bg-gradient-to-r from-terminal-green to-neon-cyan"
-                      : transfer.status === "error"
-                      ? "bg-destructive"
-                      : "bg-gradient-to-r from-neon-red via-neon-purple to-neon-red"
+                    "h-full rounded-full transition-all duration-300",
+                    getStatusColor()
                   )}
                   style={{ width: `${getProgress()}%` }}
                 />
               </div>
-              <div className="flex justify-between text-xs font-mono text-muted-foreground">
-                <span data-testid="text-transfer-status">{getStatusText()}</span>
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>{formatSize(transfer.transferredBytes)} / {formatSize(transfer.totalSize)}</span>
                 <span data-testid="text-transfer-progress">{getProgress().toFixed(1)}%</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-xs font-mono">
-              <div className="text-center p-2 bg-black/20 rounded">
-                <div className="text-muted-foreground/60">Size</div>
-                <div className="text-foreground" data-testid="text-file-size">{formatSize(transfer.totalSize)}</div>
+            {/* Stats Grid */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="text-center p-3 bg-background rounded-lg border">
+                <div className="text-xs text-muted-foreground font-medium">Total Size</div>
+                <div className="text-sm font-semibold text-foreground" data-testid="text-file-size">
+                  {formatSize(transfer.totalSize)}
+                </div>
               </div>
-              <div className="text-center p-2 bg-black/20 rounded">
-                <div className="text-muted-foreground/60">Transferred</div>
-                <div className="text-neon-cyan" data-testid="text-transferred">{formatSize(transfer.transferredBytes)}</div>
+              <div className="text-center p-3 bg-background rounded-lg border">
+                <div className="text-xs text-muted-foreground font-medium">Transferred</div>
+                <div className="text-sm font-semibold text-tcp" data-testid="text-transferred">
+                  {formatSize(transfer.transferredBytes)}
+                </div>
               </div>
-              <div className="text-center p-2 bg-black/20 rounded">
-                <div className="text-muted-foreground/60">Throughput</div>
-                <div className="text-neon-red" data-testid="text-throughput">{transfer.throughputMbps.toFixed(2)} Mbps</div>
+              <div className="text-center p-3 bg-background rounded-lg border">
+                <div className="text-xs text-muted-foreground font-medium">Throughput</div>
+                <div className="text-sm font-semibold text-tcp" data-testid="text-throughput">
+                  {transfer.throughputMbps.toFixed(2)} Mbps
+                </div>
               </div>
             </div>
 
             {/* Chunk Visualization */}
             {transfer.chunks.length > 0 && (
-              <div className="flex gap-0.5 flex-wrap mt-2">
-                {transfer.chunks.slice(0, 50).map((chunk, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "w-2 h-2 rounded-sm transition-all duration-200",
-                      chunk.transferred
-                        ? "bg-neon-green"
-                        : "bg-muted-foreground/20"
-                    )}
-                    title={`Chunk ${i + 1}: ${chunk.transferred ? "Transferred" : "Pending"}`}
-                  />
-                ))}
-                {transfer.chunks.length > 50 && (
-                  <span className="text-xs text-muted-foreground ml-1">
-                    +{transfer.chunks.length - 50} more
-                  </span>
-                )}
+              <div className="pt-2 border-t">
+                <div className="text-xs text-muted-foreground mb-2">Transfer Chunks</div>
+                <div className="flex gap-0.5 flex-wrap">
+                  {transfer.chunks.slice(0, 50).map((chunk, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "w-2 h-2 rounded-sm transition-all duration-200",
+                        chunk.transferred
+                          ? "bg-status-green"
+                          : "bg-muted"
+                      )}
+                      title={`Chunk ${i + 1}: ${chunk.transferred ? "Transferred" : "Pending"}`}
+                    />
+                  ))}
+                  {transfer.chunks.length > 50 && (
+                    <span className="text-xs text-muted-foreground ml-1">
+                      +{transfer.chunks.length - 50} more
+                    </span>
+                  )}
+                </div>
               </div>
             )}
           </div>
         )}
-      </GlassCardContent>
-    </GlassCard>
+      </CardContent>
+    </Card>
   );
 }

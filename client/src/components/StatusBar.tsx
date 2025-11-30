@@ -1,4 +1,6 @@
 import { Wifi, WifiOff, Lock, Shield, Server, Cpu } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 interface StatusBarProps {
@@ -15,57 +17,65 @@ export function StatusBar({
   transfersCount 
 }: StatusBarProps) {
   return (
-    <div className="glass rounded-lg px-4 py-2 flex items-center justify-between gap-4 text-xs font-mono">
-      {/* Connection Status */}
-      <div className="flex items-center gap-4">
-        <div className={cn(
-          "flex items-center gap-1.5 px-2 py-1 rounded",
-          isConnected 
-            ? "bg-terminal-green/20 text-terminal-green" 
-            : "bg-destructive/20 text-destructive"
-        )}>
-          {isConnected ? (
-            <Wifi className="w-3.5 h-3.5" />
-          ) : (
-            <WifiOff className="w-3.5 h-3.5" />
-          )}
-          <span data-testid="text-connection-status">
-            {isConnected ? "CONNECTED" : "DISCONNECTED"}
-          </span>
+    <Card className="px-4 py-3 shadow-card">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        {/* Connection Status */}
+        <div className="flex items-center gap-3">
+          <Badge 
+            variant="outline"
+            className={cn(
+              "px-3 py-1.5",
+              isConnected 
+                ? "border-status-green/30 bg-status-green/10 text-status-green" 
+                : "border-destructive/30 bg-destructive/10 text-destructive"
+            )}
+          >
+            {isConnected ? (
+              <Wifi className="w-3.5 h-3.5 mr-1.5" />
+            ) : (
+              <WifiOff className="w-3.5 h-3.5 mr-1.5" />
+            )}
+            <span data-testid="text-connection-status" className="text-xs font-medium">
+              {isConnected ? "Connected" : "Disconnected"}
+            </span>
+          </Badge>
+
+          <Badge 
+            variant="outline"
+            className={cn(
+              "px-3 py-1.5",
+              encryptionActive
+                ? "border-status-green/30 bg-status-green/10 text-status-green"
+                : "border-muted bg-muted/30 text-muted-foreground"
+            )}
+          >
+            <Lock className={cn("w-3.5 h-3.5 mr-1.5", encryptionActive && "pulse-indicator")} />
+            <span data-testid="text-encryption-status" className="text-xs font-medium">
+              {encryptionActive ? "AES-256-GCM" : "Encryption Off"}
+            </span>
+          </Badge>
         </div>
 
-        <div className={cn(
-          "flex items-center gap-1.5 px-2 py-1 rounded",
-          encryptionActive
-            ? "bg-neon-green/20 text-neon-green"
-            : "bg-muted text-muted-foreground"
-        )}>
-          <Lock className={cn("w-3.5 h-3.5", encryptionActive && "pulse-glow")} />
-          <span data-testid="text-encryption-status">
-            {encryptionActive ? "AES-256-GCM" : "ENCRYPTION OFF"}
-          </span>
+        {/* Stats */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <Server className="w-4 h-4 text-udp" />
+            <span className="text-muted-foreground">UDP Messages:</span>
+            <span className="font-semibold text-udp" data-testid="text-messages-count">{messagesCount}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Cpu className="w-4 h-4 text-tcp" />
+            <span className="text-muted-foreground">TCP Transfers:</span>
+            <span className="font-semibold text-tcp" data-testid="text-transfers-count">{transfersCount}</span>
+          </div>
         </div>
-      </div>
 
-      {/* Stats */}
-      <div className="flex items-center gap-4 text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <Server className="w-3.5 h-3.5 text-neon-cyan" />
-          <span>UDP:</span>
-          <span className="text-neon-cyan" data-testid="text-messages-count">{messagesCount}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Cpu className="w-3.5 h-3.5 text-neon-red" />
-          <span>TCP:</span>
-          <span className="text-neon-red" data-testid="text-transfers-count">{transfersCount}</span>
+        {/* Version Badge */}
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Shield className="w-4 h-4" />
+          <span>P2P Simulator v1.0</span>
         </div>
       </div>
-
-      {/* Security Badge */}
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        <Shield className="w-3.5 h-3.5 text-neon-purple" />
-        <span>P2P Simulator v1.0</span>
-      </div>
-    </div>
+    </Card>
   );
 }

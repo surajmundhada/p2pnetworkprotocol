@@ -3,7 +3,7 @@ import { FileTransfer } from "@/components/FileTransfer";
 import { MetricsChart } from "@/components/MetricsChart";
 import { StatusBar } from "@/components/StatusBar";
 import { useSocket } from "@/hooks/useSocket";
-import { Network, Zap } from "lucide-react";
+import { Network, Shield } from "lucide-react";
 
 export default function Dashboard() {
   const {
@@ -20,23 +20,26 @@ export default function Dashboard() {
   } = useSocket();
 
   return (
-    <div className="min-h-screen p-4 lg:p-6">
+    <div className="min-h-screen bg-background p-4 lg:p-6">
       <div className="max-w-[1600px] mx-auto space-y-6">
         {/* Header */}
-        <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b">
           <div className="flex items-center gap-3">
-            <div className="relative">
-              <Network className="w-10 h-10 text-neon-green" />
-              <Zap className="w-4 h-4 text-neon-cyan absolute -bottom-1 -right-1" />
+            <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+              <Network className="w-7 h-7" />
             </div>
             <div>
-              <h1 className="text-2xl lg:text-3xl font-bold font-mono uppercase tracking-wider neon-text-green">
+              <h1 className="text-xl lg:text-2xl font-semibold text-foreground tracking-tight">
                 P2P Network Simulator
               </h1>
-              <p className="text-sm text-muted-foreground font-mono">
+              <p className="text-sm text-muted-foreground">
                 Secure Dual-Protocol Communication Dashboard
               </p>
             </div>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Shield className="w-4 h-4" />
+            <span>AES-256-GCM Encrypted</span>
           </div>
         </header>
 
@@ -76,7 +79,7 @@ export default function Dashboard() {
         </div>
 
         {/* Footer */}
-        <footer className="text-center text-xs font-mono text-muted-foreground/50 py-4">
+        <footer className="text-center text-xs text-muted-foreground py-4 border-t">
           <p>
             Built with Node.js, Socket.IO, and AES-256-GCM Encryption
           </p>

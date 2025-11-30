@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Lock, Trash2 } from "lucide-react";
+import { Send, Lock, Trash2, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { GlassCard, GlassCardHeader, GlassCardTitle, GlassCardContent } from "./GlassCard";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import type { ChatMessage } from "@shared/schema";
 import { cn } from "@/lib/utils";
 
@@ -40,22 +41,26 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
   };
 
   return (
-    <GlassCard className="flex flex-col h-[400px] lg:h-[450px]">
-      <GlassCardHeader className="flex-shrink-0">
-        <div className="w-3 h-3 rounded-full bg-terminal-green animate-pulse" />
-        <GlassCardTitle>UDP Terminal</GlassCardTitle>
-        <div className="flex-1" />
+    <Card className="flex flex-col h-[400px] lg:h-[450px] shadow-card">
+      <CardHeader className="flex flex-row items-center gap-2 pb-3 border-b">
+        <MessageSquare className="w-5 h-5 text-udp" />
+        <CardTitle className="text-lg font-semibold flex-1">UDP Chat</CardTitle>
         <div className="flex items-center gap-2">
-          <div className={cn(
-            "flex items-center gap-1.5 px-2 py-1 rounded text-xs font-mono",
-            isConnected ? "bg-terminal-green/20 text-terminal-green" : "bg-destructive/20 text-destructive"
-          )}>
-            <div className={cn(
-              "w-2 h-2 rounded-full",
-              isConnected ? "bg-terminal-green animate-pulse" : "bg-destructive"
+          <Badge 
+            variant={isConnected ? "default" : "destructive"}
+            className={cn(
+              "text-xs font-medium",
+              isConnected 
+                ? "bg-status-green text-white" 
+                : "bg-destructive text-white"
+            )}
+          >
+            <span className={cn(
+              "w-1.5 h-1.5 rounded-full mr-1.5",
+              isConnected ? "bg-white pulse-indicator" : "bg-white"
             )} />
-            {isConnected ? "ONLINE" : "OFFLINE"}
-          </div>
+            {isConnected ? "Online" : "Offline"}
+          </Badge>
           <Button
             size="icon"
             variant="ghost"
@@ -66,73 +71,85 @@ export function TerminalChat({ messages, onSendMessage, onClear, isConnected }: 
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
-      </GlassCardHeader>
+      </CardHeader>
 
-      <GlassCardContent className="flex-1 flex flex-col min-h-0">
-        {/* Terminal Display */}
-        <div className="flex-1 bg-black/40 rounded-md p-4 overflow-y-auto terminal-scrollbar scanline relative">
-          <div className="font-mono text-sm space-y-2">
-            {messages.length === 0 ? (
-              <div className="text-muted-foreground/50 italic">
-                <span className="text-terminal-green">$</span> Waiting for UDP packets...
+      <CardContent className="flex-1 flex flex-col min-h-0 p-0">
+        {/* Messages Display */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3">
+          {messages.length === 0 ? (
+            <div className="flex items-center justify-center h-full text-muted-foreground">
+              <div className="text-center">
+                <MessageSquare className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">No messages yet</p>
+                <p className="text-xs mt-1 opacity-60">Send a message to test UDP communication</p>
               </div>
-            ) : (
-              messages.map((msg) => (
-                <div key={msg.id} className="fade-in-up" data-testid={`message-${msg.id}`}>
-                  <div className="flex items-start gap-2">
-                    <span className="text-muted-foreground/60 flex-shrink-0">
-                      [{formatTime(msg.timestamp)}]
-                    </span>
-                    <span className={cn(
-                      "flex-shrink-0",
-                      msg.sender === "local" ? "text-neon-cyan" : "text-terminal-green"
-                    )}>
-                      {msg.sender === "local" ? "TX" : "RX"}:
-                    </span>
-                    <span className="neon-text-green break-all">{msg.content}</span>
+            </div>
+          ) : (
+            messages.map((msg) => (
+              <div 
+                key={msg.id} 
+                className={cn(
+                  "fade-in-up p-3 rounded-lg",
+                  msg.sender === "local" 
+                    ? "bg-primary/5 border border-primary/10 ml-4" 
+                    : "bg-muted/50 border border-muted mr-4"
+                )} 
+                data-testid={`message-${msg.id}`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <Badge 
+                      variant="outline" 
+                      className={cn(
+                        "text-xs px-1.5 py-0",
+                        msg.sender === "local" 
+                          ? "border-primary/30 text-primary" 
+                          : "border-udp/30 text-udp"
+                      )}
+                    >
+                      {msg.sender === "local" ? "Sent" : "Received"}
+                    </Badge>
                     {msg.encrypted && (
-                      <Lock className="w-3 h-3 text-neon-green flex-shrink-0 mt-0.5" />
+                      <Lock className="w-3 h-3 text-status-green" />
                     )}
                   </div>
-                  {msg.latencyMs !== undefined && (
-                    <div className="ml-[88px] text-xs text-neon-cyan/70">
-                      Latency: {msg.latencyMs.toFixed(2)}ms
-                    </div>
-                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {formatTime(msg.timestamp)}
+                  </span>
                 </div>
-              ))
-            )}
-            <div ref={messagesEndRef} />
-          </div>
+                <p className="text-sm text-foreground break-all">{msg.content}</p>
+                {msg.latencyMs !== undefined && (
+                  <div className="mt-1 text-xs text-udp font-medium">
+                    Latency: {msg.latencyMs.toFixed(2)}ms
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Area */}
-        <form onSubmit={handleSubmit} className="flex gap-2 mt-4">
-          <div className="relative flex-1">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-terminal-green font-mono">
-              $
-            </span>
-            <Input
-              ref={inputRef}
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Enter message..."
-              className="pl-7 font-mono bg-black/40 border-terminal-green/30 focus:border-terminal-green text-terminal-green placeholder:text-terminal-green/30"
-              disabled={!isConnected}
-              data-testid="input-chat-message"
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="flex gap-2 p-4 border-t bg-muted/30">
+          <Input
+            ref={inputRef}
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            placeholder="Type a message..."
+            className="flex-1"
+            disabled={!isConnected}
+            data-testid="input-chat-message"
+          />
           <Button
             type="submit"
             disabled={!isConnected || !inputValue.trim()}
-            className="bg-terminal-green/20 border border-terminal-green/50 text-terminal-green hover:bg-terminal-green/30"
             data-testid="button-send-message"
           >
             <Send className="w-4 h-4 mr-2" />
             Send
           </Button>
         </form>
-      </GlassCardContent>
-    </GlassCard>
+      </CardContent>
+    </Card>
   );
 }

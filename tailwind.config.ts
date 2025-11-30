@@ -6,9 +6,9 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: "1rem",
-        md: ".5rem",
-        sm: ".25rem",
+        lg: "0.5rem",
+        md: "0.375rem",
+        sm: "0.25rem",
       },
       colors: {
         background: "hsl(var(--background) / <alpha-value>)",
@@ -50,6 +50,10 @@ export default {
           foreground: "hsl(var(--destructive-foreground) / <alpha-value>)",
           border: "var(--destructive-border)",
         },
+        success: {
+          DEFAULT: "hsl(var(--success) / <alpha-value>)",
+          foreground: "hsl(var(--success-foreground) / <alpha-value>)",
+        },
         ring: "hsl(var(--ring) / <alpha-value>)",
         chart: {
           "1": "hsl(var(--chart-1) / <alpha-value>)",
@@ -74,15 +78,15 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)"
         },
-        // Cyberpunk Neon Colors
-        neon: {
-          green: "hsl(var(--neon-green) / <alpha-value>)",
-          cyan: "hsl(var(--neon-cyan) / <alpha-value>)",
-          red: "hsl(var(--neon-red) / <alpha-value>)",
-          purple: "hsl(var(--neon-purple) / <alpha-value>)",
+        tcp: {
+          DEFAULT: "hsl(var(--tcp-blue) / <alpha-value>)",
         },
-        terminal: {
-          green: "hsl(var(--terminal-green) / <alpha-value>)",
+        udp: {
+          DEFAULT: "hsl(var(--udp-orange) / <alpha-value>)",
+        },
+        status: {
+          green: "hsl(var(--status-green) / <alpha-value>)",
+          red: "hsl(var(--status-red) / <alpha-value>)",
         },
       },
       fontFamily: {
@@ -99,30 +103,14 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        "pulse-neon": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
-        },
-        "glow": {
-          "0%, 100%": { 
-            boxShadow: "0 0 5px currentColor, 0 0 10px currentColor",
-          },
-          "50%": { 
-            boxShadow: "0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor",
-          },
-        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        "pulse-neon": "pulse-neon 2s ease-in-out infinite",
-        "glow": "glow 2s ease-in-out infinite",
       },
       boxShadow: {
-        "neon-green": "0 0 5px hsl(var(--neon-green)), 0 0 10px hsl(var(--neon-green) / 0.5), 0 0 20px hsl(var(--neon-green) / 0.3)",
-        "neon-cyan": "0 0 5px hsl(var(--neon-cyan)), 0 0 10px hsl(var(--neon-cyan) / 0.5), 0 0 20px hsl(var(--neon-cyan) / 0.3)",
-        "neon-red": "0 0 5px hsl(var(--neon-red)), 0 0 10px hsl(var(--neon-red) / 0.5), 0 0 20px hsl(var(--neon-red) / 0.3)",
-        "glass": "0 8px 32px rgba(0, 0, 0, 0.4)",
+        "card": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "card-hover": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
       },
     },
   },
